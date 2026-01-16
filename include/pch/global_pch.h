@@ -5,6 +5,15 @@
 typedef unsigned short wchar_t;
 #endif
 
+#pragma ipa file
+#define SDK_ARM9
+#define SDK_TS
+#define SDK_FINALROM
+#define NNS_FINALROM
+#define POKEPLATINUM_GENERATED_ENUM
+#define POKEPLATINUM_REVISION 1
+#define GAME_VERSION          VERSION_PLATINUM
+#define GAME_LANGUAGE         ENGLISH
 #include <nitro.h>
 #pragma thumb on
 #include <nnsys.h>

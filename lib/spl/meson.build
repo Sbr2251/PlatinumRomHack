@@ -30,7 +30,7 @@ libspl = static_library('spl',
     nasm_args: asm_args,
     c_args: libspl_c_args,
     link_args: libspl_link_args,
-    include_directories: [public_includes, libspl_public_includes],
+    include_directories: [public_includes, libspl_public_includes, toplevel_includes],
     dependencies: [nitrosdk_dep, nitrosystem_dep],
     pic: false
 )

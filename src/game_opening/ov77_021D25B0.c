@@ -18,6 +18,7 @@
 #include "brightness_controller.h"
 #include "camera.h"
 #include "easy3d.h"
+#include "font.h"
 #include "g3d_pipeline.h"
 #include "graphics.h"
 #include "gx_layers.h"
@@ -30,9 +31,11 @@
 #include "render_oam.h"
 #include "screen_fade.h"
 #include "sound.h"
+#include "string_gf.h"
 #include "sys_task.h"
 #include "sys_task_manager.h"
 #include "system.h"
+#include "text.h"
 #include "unk_0202419C.h"
 #include "vram_transfer.h"
 
@@ -71,6 +74,7 @@ typedef struct {
     SysTask *unk_10;
     UnkStruct_ov77_021D670C *unk_14;
     u8 *unk_18;
+    Window window;
 } UnkStruct_ov77_021D2F38;
 
 typedef struct {
@@ -204,6 +208,16 @@ static const CameraConfiguration Unk_ov77_021D74FC = {
     0x0,
     0x5C1,
     0x0
+};
+
+static const WindowTemplate sValleyWindowTemplate = {
+    .bgLayer = BG_LAYER_MAIN_1,
+    .tilemapLeft = 2,
+    .tilemapTop = 20,
+    .width = 28,
+    .height = 2,
+    .palette = 8,
+    .baseTile = 0x20
 };
 
 static const GXRgb Unk_ov77_021D74EC[8] = {
@@ -1049,10 +1063,41 @@ static void ov77_021D2F38(UnkStruct_ov77_021D2F38 *param0)
     Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__OP_DEMO, 15, 0, 0, 0, HEAP_ID_76);
     Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__OP_DEMO, 15, 4, 0, 0, HEAP_ID_76);
 
-    Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 15, param0->unk_0C, 1, 0, 0, 0, HEAP_ID_76);
-    Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 13, param0->unk_0C, 1, 0, 0, 0, HEAP_ID_76);
+    // Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 15, param0->unk_0C, 1, 0, 0, 0, HEAP_ID_76);
+    // Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 13, param0->unk_0C, 1, 0, 0, 0, HEAP_ID_76);
+    // Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 14, 0, 0, 2 * 16 * 1, HEAP_ID_76);
 
-    Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__TITLEDEMO, 14, 0, 0, 2 * 16 * 1, HEAP_ID_76);
+    // "Valley Ranch Builders Presents" Update
+    Bg_ClearTilesRange(BG_LAYER_MAIN_1, 32, 0, HEAP_ID_76);
+    Window_AddFromTemplate(param0->unk_0C, &param0->window, &sValleyWindowTemplate);
+    Window_FillRectWithColor(&param0->window, 0, 0, 0, TILES_TO_PIXELS(28), TILES_TO_PIXELS(2));
+
+    String *valleyText = String_Init(64, HEAP_ID_76);
+    char *valleyAscii = "Valley Ranch Builders Presents";
+    for (int i = 0; valleyAscii[i] != 0; i++) {
+        String_AppendChar(valleyText, (charcode_t)valleyAscii[i]);
+    }
+
+    u32 valleyX = Font_CalcCenterAlignment(FONT_SYSTEM, valleyText, 1, param0->window.width * TILE_HEIGHT_PIXELS);
+
+    Text_AddPrinterWithParamsColorAndSpacing(
+        &param0->window,
+        FONT_SYSTEM,
+        valleyText,
+        valleyX,
+        0,
+        TEXT_SPEED_INSTANT,
+        TEXT_COLOR(1, 2, 0),
+        1,
+        0,
+        NULL);
+
+    String_Free(valleyText);
+
+    u16 valleyColor = GX_RGB(31, 31, 31); // White
+    u16 valleyShadow = GX_RGB(10, 10, 10); // Gray
+    Bg_LoadPalette(BG_LAYER_MAIN_1, &valleyColor, sizeof(u16), PLTT_OFFSET(8) + 1 * sizeof(u16));
+    Bg_LoadPalette(BG_LAYER_MAIN_1, &valleyShadow, sizeof(u16), PLTT_OFFSET(8) + 2 * sizeof(u16));
 
     Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__OP_DEMO, 19, param0->unk_0C, 3, 0, 0, 0, HEAP_ID_76);
     Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__OP_DEMO, 19, param0->unk_0C, 7, 0, 0, 0, HEAP_ID_76);
@@ -1146,6 +1191,8 @@ static void ov77_021D3234(UnkStruct_ov77_021D2E9C *param0)
 
     if (param0->unk_18.unk_02) {
         ov77_021D67B0(param0->unk_18.unk_14);
+
+        Window_Remove(&param0->unk_18.window);
 
         Bg_FreeTilemapBuffer(param0->unk_0C, BG_LAYER_MAIN_1);
         Bg_FreeTilemapBuffer(param0->unk_0C, BG_LAYER_MAIN_2);

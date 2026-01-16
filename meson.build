@@ -26,7 +26,6 @@ c_args = [
     '-Cpp_exceptions', 'off',
     '-gccext,on',
     '-msgstyle', 'gcc',
-    '-ipa', 'file',
     '-interworking',
     '-inline', 'on,noauto',
     '-char', 'signed',
@@ -57,6 +56,11 @@ else
 endif
 
 add_global_arguments(c_args,
+    language: 'c',
+    native: false
+)
+
+add_project_arguments('-prefix', 'Z:/Users/sreddy9/Desktop/Pokemon RomHack/pokeplatinum/include/pch/global_pch.h',
     language: 'c',
     native: false
 )
@@ -184,7 +188,8 @@ main = executable('main',
         '-thumb'
     ],
     nasm_args: asm_args,
-    c_pch: 'include/pch/global_pch.h',
+    c_pch: [],
+
     include_directories: [
         public_includes,
         libgds_public_includes,

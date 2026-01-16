@@ -179,6 +179,7 @@ typedef struct TitleScreen {
         u16 blinkCounter;
     };
     Window pressStartWindow;
+    Window copyrightWindow;
     VecFx32 titleCamTarget;
     VecFx32 titleCamPos;
     BOOL enableInputs;
@@ -919,6 +920,16 @@ static const WindowTemplate sPressStartWindowTemplate = {
     .baseTile = 1
 };
 
+static const WindowTemplate sCopyrightWindowTemplate = {
+    .bgLayer = TITLE_SCREEN_LAYER_COPYRIGHT,
+    .tilemapLeft = 2,
+    .tilemapTop = 20,
+    .width = 28,
+    .height = 2,
+    .palette = 8,
+    .baseTile = 0x20
+};
+
 static BOOL TitleScreen_LoadGfx(TitleScreen *titleScreen, BgConfig *bgConfig, enum HeapID heapID)
 {
     TitleScreen_InitCoordinates(titleScreen);
@@ -1308,9 +1319,40 @@ static void TitleScreen_Load2DGfx(BgConfig *bgConfig, enum HeapID heapID, TitleS
     Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__OP_DEMO, 12, bgConfig, TITLE_SCREEN_LAYER_LOGO_BG_2, 0, 0, FALSE, heapID);
 
     // "GAME FREAK Presents"
-    Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NCGR, bgConfig, TITLE_SCREEN_LAYER_COPYRIGHT, 0, 0, FALSE, heapID);
-    Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NSCR, bgConfig, TITLE_SCREEN_LAYER_COPYRIGHT, 0, 0, FALSE, heapID);
-    Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NCLR, PAL_LOAD_MAIN_BG, PLTT_OFFSET(1), 3 * PALETTE_SIZE_BYTES, heapID);
+    // Graphics_LoadTilesToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NCGR, bgConfig, TITLE_SCREEN_LAYER_COPYRIGHT, 0, 0, FALSE, heapID);
+    // Graphics_LoadTilemapToBgLayer(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NSCR, bgConfig, TITLE_SCREEN_LAYER_COPYRIGHT, 0, 0, FALSE, heapID);
+    // Graphics_LoadPalette(NARC_INDEX_DEMO__TITLE__TITLEDEMO, gf_presents_NCLR, PAL_LOAD_MAIN_BG, PLTT_OFFSET(1), 3 * PALETTE_SIZE_BYTES, heapID);
+
+    Bg_ClearTilesRange(TITLE_SCREEN_LAYER_COPYRIGHT, 32, 0, heapID);
+    Window_AddFromTemplate(bgConfig, &titleScreen->copyrightWindow, &sCopyrightWindowTemplate);
+    Window_FillRectWithColor(&titleScreen->copyrightWindow, 0, 0, 0, TILES_TO_PIXELS(28), TILES_TO_PIXELS(2));
+
+    String *copyrightText = String_Init(64, heapID);
+    char *asciiText = "Valley Ranch Builders Presents";
+    for (int i = 0; asciiText[i] != 0; i++) {
+        String_AppendChar(copyrightText, (charcode_t)asciiText[i]);
+    }
+
+    u32 copyrightX = Font_CalcCenterAlignment(FONT_SYSTEM, copyrightText, 1, titleScreen->copyrightWindow.width * TILE_HEIGHT_PIXELS);
+
+    Text_AddPrinterWithParamsColorAndSpacing(
+        &titleScreen->copyrightWindow,
+        FONT_SYSTEM,
+        copyrightText,
+        copyrightX,
+        0,
+        TEXT_SPEED_INSTANT,
+        TEXT_COLOR(1, 2, 0),
+        1,
+        0,
+        NULL);
+
+    String_Free(copyrightText);
+
+    u16 copyrightColor = GX_RGB(31, 31, 31); // White
+    u16 copyrightShadow = GX_RGB(10, 10, 10); // Gray
+    Bg_LoadPalette(TITLE_SCREEN_LAYER_COPYRIGHT, &copyrightColor, sizeof(u16), PLTT_OFFSET(8) + 1 * sizeof(u16));
+    Bg_LoadPalette(TITLE_SCREEN_LAYER_COPYRIGHT, &copyrightShadow, sizeof(u16), PLTT_OFFSET(8) + 2 * sizeof(u16));
 
     Bg_MaskPalette(TITLE_SCREEN_LAYER_GIRATINA, COLOR_BLACK);
     Bg_MaskPalette(TITLE_SCREEN_LAYER_PRESS_START, COLOR_BLACK);
@@ -1355,6 +1397,7 @@ static void TitleScreen_Load2DGfx(BgConfig *bgConfig, enum HeapID heapID, TitleS
 static void TitleScreen_Release2DGfx(BgConfig *bgConfig, enum HeapID heapID, TitleScreen *titleScreen)
 {
     Window_Remove(&titleScreen->pressStartWindow);
+    Window_Remove(&titleScreen->copyrightWindow);
 }
 
 static void TitleScreen_UpdateLight1(TitleScreen *titleScreen)
