@@ -4928,6 +4928,18 @@ static int Pokemon_GetFormNarcIndex(int monSpecies, int monForm)
 {
     // TODO enum values?
     switch (monSpecies) {
+    case SPECIES_CHARIZARD:
+        if (monForm == CHARIZARD_FORM_MEGA_X) {
+            monSpecies = 508;
+        } else if (monForm == CHARIZARD_FORM_MEGA_Y) {
+            monSpecies = 509;
+        }
+        break;
+    case SPECIES_LUCARIO:
+        if (monForm == LUCARIO_FORM_MEGA) {
+            monSpecies = 510;
+        }
+        break;
     case SPECIES_DEOXYS:
         if (monForm && monForm <= DEOXYS_FORM_COUNT - 1) {
             monSpecies = (496 - 1) + monForm;

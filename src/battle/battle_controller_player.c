@@ -26,6 +26,7 @@
 #include "battle/battle_message.h"
 #include "battle/battle_script.h"
 #include "battle/common.h"
+#include "battle/mega_evolution.h"
 #include "battle/ov16_0223B140.h"
 #include "battle/ov16_0223DF00.h"
 #include "battle/struct_ov16_0224DDA8.h"
@@ -523,6 +524,7 @@ static void BattleControllerPlayer_CommandSelectionInput(BattleSystem *battleSys
                     }
                 } else {
                     battleCtx->battlerActions[i][2] = battleCtx->ioBuffer[i][0];
+                    BattleSystem_CheckMegaEvolutionTrigger(battleSys, battleCtx, i);
                     battleCtx->moveSlot[i] = battleCtx->ioBuffer[i][0] - 1;
                     battleCtx->moveSelected[i] = battleCtx->battleMons[i].moves[battleCtx->moveSlot[i]];
                     battleCtx->curCommandState[i] = COMMAND_SELECTION_TARGET_SELECT_INIT;
@@ -1898,6 +1900,16 @@ static void BattleControllerPlayer_FightCommand(BattleSystem *battleSys, BattleC
     battleCtx->moveCur = battleCtx->moveTemp;
     battleCtx->command = BATTLE_CONTROL_BEFORE_MOVE;
     battleCtx->defender = BattleSystem_Defender(battleSys, battleCtx, battleCtx->attacker, battleCtx->moveTemp, randomizeTarget, 0);
+
+    if (battleCtx->shouldMegaEvolveMask & (1 << battleCtx->attacker)) {
+        BattleSystem_MegaEvolve(battleSys, battleCtx, battleCtx->attacker);
+        battleCtx->shouldMegaEvolveMask &= ~(1 << battleCtx->attacker);
+
+        battleCtx->msgTemp = battleCtx->attacker;
+        LOAD_SUBSEQ(subscript_form_change);
+        battleCtx->command = BATTLE_CONTROL_EXEC_SCRIPT;
+        battleCtx->commandNext = BATTLE_CONTROL_BEFORE_MOVE;
+    }
 
     BattleIO_ClearMessageBox(battleSys);
 }
@@ -4028,6 +4040,9 @@ static void BattleControllerPlayer_HandleResult(BattleSystem *battleSys, BattleC
     } else if (BattleSystem_ResultMask(battleSys) == BATTLE_RESULT_PLAYER_FLED) {
         battleCtx->command = BATTLE_CONTROL_FIGHT_END;
     }
+
+    // Revert Mega Evolution forms for Party Pokemon
+    BattleSystem_RevertMegaEvolution(battleSys);
 
     battleCtx->battleEndFlag = TRUE;
 }

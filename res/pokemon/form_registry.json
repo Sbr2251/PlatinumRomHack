@@ -100,5 +100,12 @@
         "frost": "data",
         "fan": "data",
         "mow": "data"
+    },
+    "charizard": {
+        "mega_x": "data",
+        "mega_y": "data"
+    },
+    "lucario": {
+        "mega": "data"
     }
 }

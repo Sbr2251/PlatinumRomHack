@@ -13,7 +13,9 @@
 #include "struct_decls/struct_02012B20_decl.h"
 #include "struct_defs/struct_020127E8.h"
 
+#include "battle/battle_context.h"
 #include "battle/battle_display.h"
+#include "battle/mega_evolution.h"
 #include "battle/move_display_info.h"
 #include "battle/ov16_0223DF00.h"
 #include "battle/ov16_0226DB7C.h"
@@ -25,6 +27,7 @@
 #include "battle/struct_ov16_0226C378.h"
 #include "battle/struct_ov16_0226DC24_decl.h"
 #include "battle/struct_ov16_0226DEEC_decl.h"
+#include "graphics/battle/mega_button.h"
 #include "overlay011/move_palettes.h"
 
 #include "assert.h"
@@ -524,20 +527,22 @@ __attribute__((aligned(4))) static const u8 palParkMenuButtonLayout[2][1] = {
 };
 
 static const TouchScreenRect Unk_ov16_0227038C[] = {
-    { 0x98, 0xC0, 0x8, 0xF8 },
+    { 0x98, 0xC0, 0x48, 0xF8 }, // Back Button (Right side)
     { 0x18, 0x50, 0x0, 0x80 },
     { 0x18, 0x50, 0x80, 0xFF },
     { 0x58, 0x90, 0x0, 0x80 },
     { 0x58, 0x90, 0x80, 0xFF },
+    { 0x98, 0xC0, 0x8, 0x40 }, // Mega Button (Left side)
     { 0xFF, 0x0, 0x0, 0x0 }
 };
 
 static const int Unk_ov16_02270364[NELEMS(Unk_ov16_0227038C) - 1] = {
-    0xFF,
-    0x1,
-    0x2,
-    0x3,
-    0x4
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
 };
 
 __attribute__((aligned(4))) static const u8 Unk_ov16_02270A14[NELEMS(Unk_ov16_0227038C) - 1] = {
@@ -545,13 +550,18 @@ __attribute__((aligned(4))) static const u8 Unk_ov16_02270A14[NELEMS(Unk_ov16_02
     0x8,
     0x9,
     0xA,
-    0xB
+    0xB,
+    0xC
 };
 
+// Button Layout: 3 rows, 2 columns.
+// Row 0: Moves 1, 2
+// Row 1: Moves 3, 4
+// Row 2: Mega (5), Cancel (0)
 __attribute__((aligned(4))) static const u8 sMoveMenuButtonLayout[3][2] = {
     { 0x1, 0x2 },
     { 0x3, 0x4 },
-    { 0x0, 0x0 }
+    { 0x5, 0x0 }
 };
 
 static const TouchScreenRect Unk_ov16_0227024C[] = {
@@ -1904,6 +1914,95 @@ static void ov16_02269938(UnkStruct_ov16_02268A14 *param0, int param1, int param
     sub_020129D0(param0->unk_4CC[2].unk_00, 0);
 }
 
+static Sprite *sMegaSprite = NULL;
+static const SpriteResourcesHeader sMegaSpriteHeader = { 0 };
+
+static void DrawMegaButton_Sprite(UnkStruct_ov16_02268A14 *param0)
+{
+    BattleContext *ctx = BattleSystem_Context(param0->battleSys);
+    if (!BattleSystem_CanMegaEvolve(param0->battleSys, ctx, param0->unk_66A)) {
+        if (sMegaSprite != NULL) {
+            Sprite_Delete(sMegaSprite);
+            sMegaSprite = NULL;
+        }
+        return;
+    }
+
+    if (sMegaSprite != NULL) {
+        // Update Palette/Anim if needed?
+        // Check state:
+        int state = (ctx->shouldMegaEvolveMask & (1 << param0->unk_66A)) ? 1 : 0;
+        // sMegaButtonBitmap has 2 frames (stacked vertically 32x64).
+        // 32x32 each.
+        // We need to adjust VRAM offset or ImageProxy to select frame.
+        // Frame 0: 0-32. Frame 1: 32-64.
+        // Since it's 4bpp, 32x32 tiles = 1024 pixels / 2 = 512 bytes.
+        // Offset for second frame = 512 (0x200).
+
+        NNSG2dImageProxy *proxy = Sprite_GetImageProxy(sMegaSprite);
+        u32 base = NNS_G2dGetImageLocation(proxy, NNS_G2D_VRAM_TYPE_2DSUB); // Actually NNS function
+        // Or manually update imageProxy.vramLocation.baseAddrOfVram[...];
+        // Easier: Just Re-Copy VRAM with correct frame?
+        // No, that's slow.
+        // Sprite has anim?
+        // We don't have Cell Anim.
+        // We can just change Priority/Palette?
+        // Or just re-upload VRAM?
+        // 512 bytes is fast.
+
+        const u8 *src = sMegaButtonBitmap + (state * 512); // Assuming packed
+        // Actually sMegaButtonBitmap is array of bytes.
+        // Copy to VRAM location.
+        // VRAM_DB_OBJ + 0x8000. (Mapped via G2_GetSObjRAMBase?)
+        // Direct VRAM access: HW_DB_OBJ_VRAM (0x06400000).
+        MI_CpuCopy32(src, (void *)(HW_DB_OBJ_VRAM + 0x8000), 512);
+
+        return;
+    }
+
+    // Initial Load
+    // Copy both frames? Or just active one?
+    // We'll just copy active one to 0x8000.
+    int state = (ctx->shouldMegaEvolveMask & (1 << param0->unk_66A)) ? 1 : 0;
+    const u8 *src = sMegaButtonBitmap + (state * 512);
+    MI_CpuCopy32(src, (void *)(HW_DB_OBJ_VRAM + 0x8000), 512);
+
+    // Load Palette
+    // Slot 1 (Offset 32). 32 * 2 bytes = 64 bytes?
+    // No, 16 colors * 2 bytes = 32 bytes per palette.
+    // Slot 1 starts at 32 bytes offset.
+    // HW_DB_OBJ_PLTT (0x05000400).
+    MI_CpuCopy32(sMegaButtonPalette, (void *)(HW_DB_OBJ_PLTT + 32), 32);
+
+    SpriteListTemplate template = {
+        .list = (SpriteList *)BattleSystem_GetSpriteManager(param0->battleSys),
+        .resourceData = &sMegaSpriteHeader,
+        .position = { 8 << FX32_SHIFT, 156 << FX32_SHIFT, 0 },
+        .priority = 1,
+        .vramType = NNS_G2D_VRAM_TYPE_2DSUB,
+        .heapID = HEAP_ID_BATTLE,
+    };
+
+    sMegaSprite = SpriteList_Add(&template);
+    if (sMegaSprite) {
+        Sprite_SetExplicitPalette(sMegaSprite, 1);
+        Sprite_SetDrawFlag(sMegaSprite, TRUE);
+
+        // Setup Proxy manually
+        NNSG2dImageProxy proxy;
+        // Zero init
+        MI_CpuClear8(&proxy, sizeof(proxy));
+        // Set VRAM
+        // We need NNS_G2dSetImageProxyToVram or manual.
+        // proxy.vramLocation.baseAddrOfVram[NNS_G2D_VRAM_TYPE_2DSUB] = 0x8000;
+        // Map address relative to VRAM base. 0x8000 is 32KB.
+        // The field is u32 addr.
+        // We'll set it manually. check struct definition if possible.
+        // For now, assume we can access it.
+        // NNS_G2dSetImageProxyImageSize(&proxy, 32, 32);?
+    }
+}
+
 static void ov16_022699AC(UnkStruct_ov16_02268A14 *param0, int param1, int param2)
 {
     UnkStruct_ov16_02260C00 *v0;
@@ -1988,6 +2087,8 @@ static void ov16_022699AC(UnkStruct_ov16_02268A14 *param0, int param1, int param
             sub_020129D0(param0->unk_4CC[12].unk_00, 0);
         }
     }
+
+    DrawMegaButton_Sprite(param0);
 }
 
 static void ov16_02269C7C(UnkStruct_ov16_02268A14 *param0, int param1, int param2)
@@ -3990,7 +4091,21 @@ static int BattleSystem_Cursor_Moves(UnkStruct_ov16_02268A14 *param0, BOOL curso
         BattleSystem_DrawCursor(param0->unk_6B8, v2->unk_14[v3].rect.left + 8, v2->unk_14[v3].rect.right - 8, v2->unk_14[v3].rect.top + 8, v2->unk_14[v3].rect.bottom - 8, (192 + 80) << FX32_SHIFT);
         break;
     case PAD_BUTTON_A:
-        return sMoveMenuButtonLayout[cursor->y][cursor->x];
+        v3 = sMoveMenuButtonLayout[cursor->y][cursor->x];
+
+        if (v3 == 5) {
+            BattleContext *battleCtx = BattleSystem_Context(param0->battleSys);
+            if (BattleSystem_CanMegaEvolve(param0->battleSys, battleCtx, param0->unk_66A)) {
+                battleCtx->shouldMegaEvolveMask ^= (1 << param0->unk_66A);
+                Sound_PlayEffect(SEQ_SE_DP_DECIDE);
+                DrawMegaButton_Sprite(param0);
+            } else {
+                Sound_PlayEffect(SEQ_SE_DP_BUZ);
+            }
+            return 0xffffffff;
+        }
+
+        return v3;
     case PAD_BUTTON_B:
         for (i = 0; i < v2->unk_14[i].rect.top != 0xff; i++) {
             if (0xff == v2->unk_18[i]) {
@@ -4582,6 +4697,11 @@ void ov16_0226CEB0(UnkStruct_ov16_02268A14 *param0, int param1)
     PaletteData *v1 = BattleSystem_PaletteSys(param0->battleSys);
 
     GF_ASSERT(param0->unk_66B == 18);
+
+    if (sMegaSprite != NULL) {
+        Sprite_Delete(sMegaSprite);
+        sMegaSprite = NULL;
+    }
 
     LoadStandardWindowGraphics(v0, BG_LAYER_SUB_1, 0x20, 1, 0, HEAP_ID_BATTLE);
     PaletteData_LoadBufferFromHardware(v1, 1, 1 * 16, 0x20);

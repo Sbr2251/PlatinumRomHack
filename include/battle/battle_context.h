@@ -215,6 +215,8 @@ struct BattleContext {
 
     u32 battleStatusMask;
     u32 battleStatusMask2;
+    u8 megaEvolveMask;
+    u8 shouldMegaEvolveMask;
 
     int damage;
     int hitDamage;

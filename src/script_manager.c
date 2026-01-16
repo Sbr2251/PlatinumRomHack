@@ -4,12 +4,16 @@
 #include <string.h>
 
 #include "constants/battle.h"
+#include "constants/items.h"
+#include "constants/pokemon.h"
+#include "constants/species.h"
 #include "generated/bg_event_types.h"
 #include "generated/map_headers.h"
 
 #include "data/field/hidden_items.h"
 #include "field/field_system.h"
 
+#include "bag.h"
 #include "field_task.h"
 #include "heap.h"
 #include "map_header.h"
@@ -18,6 +22,16 @@
 #include "math_util.h"
 #include "message.h"
 #include "narc.h"
+#include "party.h"
+#include "pokemon.h"
+#include "savedata.h"
+
+#ifndef ITEM_MEGA_RING
+#define ITEM_CHARIZARDITE_X 448
+#define ITEM_CHARIZARDITE_Y 449
+#define ITEM_LUCARIONITE    450
+#define ITEM_MEGA_RING      451
+#endif
 #include "player_avatar.h"
 #include "start_menu.h"
 #include "string_gf.h"
@@ -730,9 +744,54 @@ HiddenItemTilePosition *FieldSystem_GetNearbyHiddenItems(FieldSystem *fieldSyste
     return hiddenItems;
 }
 
+static void GiveDebugItems(FieldSystem *fieldSystem)
+{
+    // Add Mega Ring and Stones
+    Bag *bag = SaveData_GetBag(fieldSystem->saveData);
+    Bag_TryAddItem(bag, ITEM_MEGA_RING, 1, HEAP_ID_FIELD2);
+    Bag_TryAddItem(bag, ITEM_CHARIZARDITE_X, 1, HEAP_ID_FIELD2);
+    Bag_TryAddItem(bag, ITEM_LUCARIONITE, 1, HEAP_ID_FIELD2);
+
+    // Create and Add Mega Pokemon
+    Party *party = SaveData_GetParty(fieldSystem->saveData);
+    Pokemon *mon;
+    u32 data;
+
+    // Charizard
+    mon = Pokemon_New(HEAP_ID_FIELD2);
+    Pokemon_Init(mon);
+    data = SPECIES_CHARIZARD;
+    Pokemon_SetValue(mon, MON_DATA_SPECIES, &data);
+    data = 100;
+    Pokemon_SetValue(mon, MON_DATA_LEVEL, &data);
+    data = ITEM_CHARIZARDITE_X;
+    Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &data);
+    Pokemon_CalcStats(mon);
+    data = Pokemon_GetValue(mon, MON_DATA_MAX_HP, NULL);
+    Pokemon_SetValue(mon, MON_DATA_HP, &data); // Heal
+    Party_AddPokemon(party, mon);
+    Heap_Free(mon);
+
+    // Lucario
+    mon = Pokemon_New(HEAP_ID_FIELD2);
+    Pokemon_Init(mon);
+    data = SPECIES_LUCARIO;
+    Pokemon_SetValue(mon, MON_DATA_SPECIES, &data);
+    data = 100;
+    Pokemon_SetValue(mon, MON_DATA_LEVEL, &data);
+    data = ITEM_LUCARIONITE;
+    Pokemon_SetValue(mon, MON_DATA_HELD_ITEM, &data);
+    Pokemon_CalcStats(mon);
+    data = Pokemon_GetValue(mon, MON_DATA_MAX_HP, NULL);
+    Pokemon_SetValue(mon, MON_DATA_HP, &data); // Heal
+    Party_AddPokemon(party, mon);
+    Heap_Free(mon);
+}
+
 void FieldSystem_InitNewGameState(FieldSystem *fieldSystem)
 {
     FieldSystem_RunScript(fieldSystem, SCRIPT_ID(INIT_NEW_GAME, 0));
+    GiveDebugItems(fieldSystem);
 }
 
 void FieldSystem_RunScript(FieldSystem *fieldSystem, u16 scriptID)
